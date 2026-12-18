@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Usage Widget — 5h &amp; Weekly</title>
+<style>
+  :root {
+    --bg: rgba(20, 22, 28, 0.9);
+    --panel: rgba(255, 255, 255, 0.05);
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #f5f7fa;
+    --muted: rgba(245, 247, 250, 0.62);
+    --gemini: #60a5fa;
+    --grok: #f43f5e;
+    --meta: #38bdf8;
+    --ready: #34d399;
+    --warn: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+    background: #111318;
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .widget {
+    width: 356px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .header-actions { display: flex; gap: 6px; }
+  .reset-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .reset-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+  .item {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .item:last-of-type { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  .model-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .name-wrap { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .name { font-size: 15px; font-weight: 700; text-decoration: none; color: var(--text); }
+  .name:hover { opacity: 0.8; }
+  .win-box {
+    background: var(--panel);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 8px 9px;
+    margin-bottom: 7px;
+  }
+  .win-box:last-child { margin-bottom: 0; }
+  .win-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    font-size: 11px;
+  }
+  .win-label {
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--muted);
+  }
+  .pct {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .bar-bg {
+    width: 100%; height: 6px; background: rgba(255, 255, 255, 0.1);
+    border-radius: 999px; overflow: hidden; margin-bottom: 6px;
+  }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 0.2s ease; }
+  .controls { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  input[type="range"] { flex: 1; accent-color: #ffffff; cursor: pointer; }
+  .step-btn {
+    background: rgba(255, 255, 255, 0.08); border: none; color: var(--text);
+    width: 20px; height: 20px; border-radius: 5px; font-size: 12px; cursor: pointer;
+  }
+  .step-btn:hover { background: rgba(255, 255, 255, 0.2); }
+  .preset-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+  .preset-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 0;
+    border-radius: 5px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .preset-btn:hover { background: rgba(255, 255, 255, 0.16); color: var(--text); }
+  .preset-btn.active {
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: var(--text);
+  }
+  .timer-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: var(--muted);
+    padding-top: 2px;
+    margin-bottom: 6px;
+  }
+  .timer-text { font-variant-numeric: tabular-nums; }
+  .timer-text.ready { color: var(--ready); font-weight: 700; }
+  .mini-actions { display: flex; gap: 4px; }
+  .mini-btn {
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text); font-size: 9px; padding: 2px 6px; border-radius: 5px; cursor: pointer;
+  }
+  .mini-btn:hover { background: rgba(255, 255, 255, 0.2); }
+  .mini-btn.ready-btn {
+    background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.4); color: var(--ready);
+  }
+  .dt-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .dt-input {
+    flex: 1;
+    min-width: 0;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 10px;
+    padding: 3px 5px;
+    border-radius: 6px;
+    color-scheme: dark;
+  }
+  .dt-input:focus {
+    outline: none;
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+  .dt-status {
+    font-size: 9px;
+    color: var(--ready);
+    min-width: 24px;
+    text-align: right;
+  }
+  .footer { margin-top: 12px; font-size: 10px; color: var(--muted); text-align: right; }
+</style>
+</head>
+<body>
+<div class="widget">
+  <div class="header">
+    <span class="title">AI Usage • 5h &amp; Settimanale</span>
+    <div class="header-actions">
+      <button class="reset-btn" onclick="resetWindowAll('h5')">Reset 5h</button>
+      <button class="reset-btn" onclick="resetWindowAll('wk')">Reset 7g</button>
+    </div>
+  </div>
+  <div id="list"></div>
+  <div class="footer" id="updated"></div>
+</div>
+<script>
+  const MODELS = [
+    { id: 'gemini', name: 'Gemini',  color: '#60a5fa', url: 'https://gemini.google.com' },
+    { id: 'grok',   name: 'Grok',    color: '#f43f5e', url: 'https://grok.com' },
+    { id: 'meta',   name: 'Meta AI', color: '#38bdf8', url: 'https://www.meta.ai' }
+  ];
+  const PRESETS = [25, 50, 75, 90];
+  const STORAGE_KEY = 'ai_usage_widget_v3_5h_wk';
+
+  function makeWin(hours) {
+    return { pct: 0, cycleHours: hours, resetAt: Date.now() + hours * 3600 * 1000 };
+  }
+
+  function defaultState() {
+    return {
+      gemini: { h5: makeWin(5), wk: makeWin(168) },
+      grok:   { h5: makeWin(5), wk: makeWin(168) },
+      meta:   { h5: makeWin(5), wk: makeWin(168) },
+      updated: null
+    };
+  }
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (!saved || !saved.gemini || !saved.gemini.h5 || !saved.gemini.wk) return defaultState();
+      return saved;
+    } catch { return defaultState(); }
+  }
+
+  let state = loadState();
+
+  function saveToStorageOnly() {
+    state.updated = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const updEl = document.getElementById('updated');
+    if (updEl) updEl.textContent = 'Ultimo aggiornamento: ' + state.updated;
+  }
+
+  function saveState() {
+    saveToStorageOnly();
+    render();
+  }
+
+  function setValue(modelId, winKey, val) {
+    state[modelId][winKey].pct = Math.max(0, Math.min(100, Number(val)));
+    saveState();
+  }
+
+  function toLocalInputValue(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const pad = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+
+  function parseDateTimeInput(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const clean = raw.trim();
+    const direct = new Date(clean).getTime();
+    if (!isNaN(direct)) return direct;
+
+    const m = clean.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[\sT]+(\d{1,2}):(\d{2}))?$/);
+    if (m) {
+      const day = parseInt(m[1], 10);
+      const month = parseInt(m[2], 10) - 1;
+      const year = parseInt(m[3], 10);
+      const hr = parseInt(m[4] || '0', 10);
+      const min = parseInt(m[5] || '0', 10);
+      const dt = new Date(year, month, day, hr, min, 0).getTime();
+      if (!isNaN(dt)) return dt;
+    }
+    return null;
+  }
+
+  function applyDateTime(modelId, winKey, rawVal) {
+    const parsed = parseDateTimeInput(rawVal);
+    if (!parsed) return;
+    state[modelId][winKey].resetAt = parsed;
+    saveToStorageOnly();
+    updateCountdowns();
+    const st = document.getElementById('dt-status-' + modelId + '-' + winKey);
+    if (st) {
+      st.textContent = 'OK';
+      setTimeout(() => { if (st) st.textContent = ''; }, 1400);
+    }
+  }
+
+  function setHoursPrompt(modelId, winKey) {
+    const fallback = winKey === 'h5' ? 5 : 168;
+    const current = state[modelId][winKey].cycleHours || fallback;
+    const input = prompt('Tra quante ore si resetta?', current);
+    if (input === null) return;
+    const hours = parseFloat(input.replace(',', '.'));
+    if (isNaN(hours) || hours <= 0) return;
+    state[modelId][winKey].cycleHours = hours;
+    state[modelId][winKey].resetAt = Date.now() + hours * 3600 * 1000;
+    saveState();
+  }
+
+  function resetOne(modelId, winKey) {
+    const fallback = winKey === 'h5' ? 5 : 168;
+    const hours = state[modelId][winKey].cycleHours || fallback;
+    state[modelId][winKey].pct = 0;
+    state[modelId][winKey].resetAt = Date.now() + hours * 3600 * 1000;
+    saveState();
+  }
+
+  function resetWindowAll(winKey) {
+    const now = Date.now();
+    const fallback = winKey === 'h5' ? 5 : 168;
+    MODELS.forEach(m => {
+      const hours = state[m.id][winKey].cycleHours || fallback;
+      state[m.id][winKey].pct = 0;
+      state[m.id][winKey].resetAt = now + hours * 3600 * 1000;
+    });
+    saveState();
+  }
+
+  function formatRemaining(ms) {
+    if (ms <= 0) return 'Pronto al reset';
+    const totalSec = Math.floor(ms / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = n => String(n).padStart(2, '0');
+    return days > 0
+      ? days + 'g ' + pad(h) + ':' + pad(m) + ':' + pad(s)
+      : pad(h) + ':' + pad(m) + ':' + pad(s);
+  }
+
+  function updateCountdowns() {
+    const now = Date.now();
+    MODELS.forEach(m => {
+      ['h5', 'wk'].forEach(winKey => {
+        const el = document.getElementById('timer-' + m.id + '-' + winKey);
+        const btn = document.getElementById('reset-btn-' + m.id + '-' + winKey);
+        if (!el) return;
+        const diff = (state[m.id][winKey].resetAt || 0) - now;
+        if (diff <= 0) {
+          el.textContent = 'Pronto al reset';
+          el.classList.add('ready');
+          if (btn) btn.classList.add('ready-btn');
+        } else {
+          el.textContent = 'Reset tra ' + formatRemaining(diff);
+          el.classList.remove('ready');
+          if (btn) btn.classList.remove('ready-btn');
+        }
+      });
+    });
+  }
+
+  function renderWindow(m, winKey, titleText) {
+    const w = state[m.id][winKey];
+    const val = w.pct || 0;
+    const barColor = val >= 85 ? 'var(--warn)' : m.color;
+    const presetsHtml = PRESETS.map(p =>
+      '<button class="preset-btn' + (val === p ? ' active' : '') + '" onclick="setValue(\'' + m.id + '\',\'' + winKey + '\',' + p + ')">' + p + '%</button>'
+    ).join('');
+    const dtVal = toLocalInputValue(w.resetAt);
+
+    return '<div class="win-box">' +
+      '<div class="win-top"><span class="win-label">' + titleText + '</span>' +
+      '<span class="pct" style="color:' + barColor + '">' + val + '%</span></div>' +
+      '<div class="bar-bg"><div class="bar-fill" style="width:' + val + '%;background:' + barColor + '"></div></div>' +
+      '<div class="controls"><button class="step-btn" onclick="setValue(\'' + m.id + '\',\'' + winKey + '\',' + (val - 5) + ')">−</button>' +
+      '<input type="range" min="0" max="100" value="' + val + '" oninput="setValue(\'' + m.id + '\',\'' + winKey + '\',this.value)">' +
+      '<button class="step-btn" onclick="setValue(\'' + m.id + '\',\'' + winKey + '\',' + (val + 5) + ')">+</button></div>' +
+      '<div class="preset-row">' + presetsHtml + '</div>' +
+      '<div class="timer-row"><span class="timer-text" id="timer-' + m.id + '-' + winKey + '"></span>' +
+      '<div class="mini-actions">' +
+      '<button class="mini-btn" onclick="setHoursPrompt(\'' + m.id + '\',\'' + winKey + '\')">Ore</button>' +
+      '<button class="mini-btn" id="reset-btn-' + m.id + '-' + winKey + '" onclick="resetOne(\'' + m.id + '\',\'' + winKey + '\')">Azzera</button></div></div>' +
+      '<div class="dt-row"><span>Reset:</span>' +
+      '<input type="datetime-local" id="dt-' + m.id + '-' + winKey + '" class="dt-input" value="' + dtVal + '" ' +
+      'onchange="applyDateTime(\'' + m.id + '\',\'' + winKey + '\',this.value)" ' +
+      'oninput="applyDateTime(\'' + m.id + '\',\'' + winKey + '\',this.value)">' +
+      '<button type="button" class="mini-btn" onclick="applyDateTime(\'' + m.id + '\',\'' + winKey + '\',document.getElementById(\'dt-' + m.id + '-' + winKey + '\').value)">OK</button>' +
+      '<span class="dt-status" id="dt-status-' + m.id + '-' + winKey + '"></span></div>' +
+      '</div>';
+  }
+
+  function render() {
+    const list = document.getElementById('list');
+    list.innerHTML = MODELS.map(m =>
+      '<div class="item">' +
+      '<div class="model-head"><div class="name-wrap"><span class="dot" style="background:' + m.color + '"></span>' +
+      '<a class="name" href="' + m.url + '" target="_blank">' + m.name + '</a></div></div>' +
+      renderWindow(m, 'h5', 'FINESTRA 5 ORE') +
+      renderWindow(m, 'wk', 'LIMITE SETTIMANALE (7G)') +
+      '</div>'
+    ).join('');
+    updateCountdowns();
+    document.getElementById('updated').textContent = state.updated
+      ? 'Ultimo aggiornamento: ' + state.updated
+      : 'Aggiorna % e scegli data/ora del reset';
+  }
+
+  render();
+  setInterval(updateCountdowns, 1000);
+</script>
+</body>
+</html>
